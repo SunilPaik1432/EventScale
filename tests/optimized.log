@@ -1,0 +1,16 @@
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Email worker disabled or unconfigured: jobs remain pending, never marked sent
+test_01_auth_rbac (test_api.EndToEnd.test_01_auth_rbac) ... ok
+test_02_idempotency_and_privacy (test_api.EndToEnd.test_02_idempotency_and_privacy) ... ok
+test_03_concurrent_no_oversell (test_api.EndToEnd.test_03_concurrent_no_oversell) ... ok
+test_04_concurrent_retries (test_api.EndToEnd.test_04_concurrent_retries) ... ok
+test_05_update_fanout (test_api.EndToEnd.test_05_update_fanout) ... ok
+test_06_validation (test_api.EndToEnd.test_06_validation) ... ok
+test_07_outbox_provider_contract (test_api.EndToEnd.test_07_outbox_provider_contract) ... ok
+test_08_worker_retry (test_api.EndToEnd.test_08_worker_retry) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 2.014s
+
+OK
