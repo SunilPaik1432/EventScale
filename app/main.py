@@ -116,7 +116,7 @@ def health():
     if row["state"] in queue: queue[row["state"]]=int(row["cnt"])
  except Exception:
   queue=None
- return {"status":"ok","mode":MODE,"booking_strategy":BOOKING_STRATEGY,"email_configured":bool(worker.API_KEY and worker.FROM and worker.ENABLED),"outbox":queue}
+ return {"status":"ok","mode":MODE,"booking_strategy":BOOKING_STRATEGY,"email_provider":worker.PROVIDER,"email_configured":bool(worker.API_KEY and worker.FROM and worker.ENABLED),"outbox":queue}
 
 @app.get("/ready")
 def ready():

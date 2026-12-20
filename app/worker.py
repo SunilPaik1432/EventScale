@@ -1,10 +1,15 @@
 """Durable transactional outbox with claim leases, retry and provider idempotency."""
-import asyncio, os, time, logging
+import asyncio, os, time, logging, uuid
 import httpx
 from .db import db, POSTGRES
 log=logging.getLogger("eventscale.worker")
-API_KEY=os.getenv("RESEND_API_KEY","")
-FROM=os.getenv("EMAIL_FROM","")
+PROVIDER=os.getenv("EMAIL_PROVIDER","resend").strip().lower()
+if PROVIDER not in ("resend","brevo"):
+ raise RuntimeError("EMAIL_PROVIDER must be resend or brevo")
+API_KEY=os.getenv("BREVO_API_KEY" if PROVIDER=="brevo" else "RESEND_API_KEY","")
+FROM=os.getenv("BREVO_SENDER_EMAIL" if PROVIDER=="brevo" else "EMAIL_FROM","")
+BREVO_SENDER_NAME=os.getenv("BREVO_SENDER_NAME","EventScale")
+
 ENABLED=os.getenv("EMAIL_WORKER","1")=="1"
 MAX_ATTEMPTS=5
 
@@ -31,9 +36,21 @@ def finish(j,provider_id=None,error=None,permanent=False,retry_after=None):
 
 async def deliver(client,j):
  try:
-  response=await client.post("https://api.resend.com/emails",headers={"Authorization":"Bearer "+API_KEY,"Idempotency-Key":j["id"]},json={"from":FROM,"to":[j["recipient"]],"subject":j["subject"],"text":j["body"]})
+  if PROVIDER=="brevo":
+   # The provider's deduplication token stays stable across leases and retries.
+   # No automatic cross-provider failover: an ambiguous timeout may have sent mail.
+   key=str(uuid.uuid5(uuid.NAMESPACE_URL,"eventscale:outbox:"+j["id"]))
+   response=await client.post("https://api.brevo.com/v3/smtp/email",
+    headers={"api-key":API_KEY,"Accept":"application/json"},
+    json={"sender":{"name":BREVO_SENDER_NAME,"email":FROM},"to":[{"email":j["recipient"]}],
+          "subject":j["subject"],"textContent":j["body"],"headers":{"idempotencyKey":key}})
+   id_field="messageId"
+  else:
+   response=await client.post("https://api.resend.com/emails",headers={"Authorization":"Bearer "+API_KEY,"Idempotency-Key":j["id"]},json={"from":FROM,"to":[j["recipient"]],"subject":j["subject"],"text":j["body"]})
+   id_field="id"
+  label="Brevo" if PROVIDER=="brevo" else "Resend"
   if response.is_success:
-   provider_id=response.json().get("id")
+   provider_id=response.json().get(id_field)
    if not provider_id: raise ValueError("Missing provider message id")
    await asyncio.to_thread(finish,j,provider_id)
   else:
@@ -42,9 +59,19 @@ async def deliver(client,j):
    if status==429:
     raw=response.headers.get("Retry-After")
     if raw and raw.isdigit(): retry_after=max(1,min(300,int(raw)))
-   await asyncio.to_thread(finish,j,None,f"Resend HTTP {status}",400<=status<500 and status not in (408,409,429),retry_after)
- except (httpx.HTTPError,ValueError):
-  await asyncio.to_thread(finish,j,None,"Resend transport/response error")
+   # A provider-reported duplicate requires reconciliation; do not fabricate a
+   # message ID or submit the same content through another provider.
+   error=f"{label} HTTP {status}"
+   if PROVIDER=="brevo" and status==400:
+    try:
+     if response.json().get("code")=="duplicate_parameter":
+      error="Brevo duplicate_parameter; reconcile in provider logs"
+    except (ValueError,AttributeError):
+     pass
+   await asyncio.to_thread(finish,j,None,error,400<=status<500 and status not in (408,409,429),retry_after)
+ except (httpx.HTTPError,ValueError,AttributeError):
+  label="Brevo" if PROVIDER=="brevo" else "Resend"
+  await asyncio.to_thread(finish,j,None,f"{label} transport/response error")
 
 async def run(stop):
  if not ENABLED or not API_KEY or not FROM:
