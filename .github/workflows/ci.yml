@@ -1,0 +1,45 @@
+name: API tests
+on: [push, pull_request]
+jobs:
+  sqlite-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        mode: [baseline, optimized]
+    env:
+      BOOKING_MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-dev.txt
+      - run: python -m unittest discover -s tests -v
+  postgres-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: eventscale
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 5432:5432
+    strategy:
+      matrix:
+        mode: [baseline, optimized]
+    env:
+      DATABASE_URL: postgresql://postgres:test-only@localhost:5432/eventscale
+      BOOKING_MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-dev.txt
+      - run: python -m unittest discover -s tests -v
