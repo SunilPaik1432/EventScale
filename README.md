@@ -109,8 +109,8 @@ sequenceDiagram
 4. After deployment, run `python scripts/demo.py https://YOUR-DEPLOYED-API --organizer-email YOUR_ORGANIZER_ADDRESS --customer-email YOUR_CUSTOMER_ADDRESS`. Script asks for code/password privately. It calls deployed APIs, validates idempotency, changes location, polls both email jobs. Open actual customer inbox and provider log to show receipt. Provider acceptance is not actual inbox delivery until confirmed.
 
 ## Deployment
-Use `render.yaml` Blueprint with free web service + free database; secret values are requested in Render. To use already-provisioned external PostgreSQL, use a web service with `pip install -r requirements.txt` / `uvicorn app.main:app --host 0.0.0.0 --port $PORT` and manually supply `DATABASE_URL`. Keep one Uvicorn worker initially. Production registration code is mandatory. See [Render Blueprint specification](https://render.com/docs/blueprint-spec). For a private repository, grant Render Git deployment credentials access only to this repo. 
-Current deployment state: not verified yet; no live URL claimed. See performance report for local measured evidence. Record the actual live URL and email delivery evidence after deploying.
+Use `render.yaml` Blueprint with a free web service and an external persistent PostgreSQL database; secret values are requested in Render. To use already-provisioned external PostgreSQL, use a web service with `pip install -r requirements.txt` / `uvicorn app.main:app --host 0.0.0.0 --port $PORT` and manually supply `DATABASE_URL`. Keep one Uvicorn worker initially. Production registration code is mandatory. See [Render Blueprint specification](https://render.com/docs/blueprint-spec). For a private repository, grant Render Git deployment credentials access only to this repo. 
+**Deployment verified on December 20, 2026 (IST):** Render Singapore free web service, private GitHub main, external PostgreSQL, active `optimized` mode. [Live API](https://eventscale-api-rnpk.onrender.com) · [Swagger](https://eventscale-api-rnpk.onrender.com/docs) · [Readiness](https://eventscale-api-rnpk.onrender.com/ready) · [Health](https://eventscale-api-rnpk.onrender.com/health). The deployed commit `1efac4c` was live; `/ready` returned 200 and `/health` returned `status: ok`, `mode: optimized`, `email_configured: true`. Configuration alone is not proof of email delivery. Verify both actual inbox messages using the demo script. The free instance may sleep and briefly return an unavailable response during wake-up; keep the instance warm before the recording.
 
 ## Tests and stress
 ```bash
@@ -120,4 +120,14 @@ BOOKING_MODE=optimized python -m unittest discover -s tests -v
 python -m benchmarks.stress --levels 50,100,250,500,750,1000 --updates 5,15,30,60 --repeats 2
 ```
 The benchmark launches real Uvicorn HTTP servers, creates fresh databases per trial, uses distinct synthetic customer IDs and JWTs, and verifies inventory consistency. Client deadline is 2s; SLA at least 99% requests complete and successful p95 <= 1s. A timed-out request may still commit; retry with same idempotency header. See [performance results](benchmarks/results.json), [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md), and [DEMO_SCRIPT.md](DEMO_SCRIPT.md).
-CI is configured for both modes against SQLite and PostgreSQL. Local tests executed on SQLite; PostgreSQL CI and real email confirmation remain to be verified on hosting.
+CI is configured for both modes against SQLite and PostgreSQL; the initial four-job CI matrix passed ([run](https://github.com/SunilPaik1432/EventScale/actions/runs/50579980912)). Local tests used isolated SQLite databases. Hosting readiness is verified; actual email delivery requires a separate live booking/update acceptance test.
+
+### Measured performance delta (original reproducible benchmark)
+
+| Metric | Baseline | Optimized |
+|---|---:|---:|
+| Highest tested concurrency meeting strict SLA in both repeats | 250 | 500 |
+| Successful responses at 1,000 simultaneous requests, two repeats | 515 / 2,000 | 2,000 / 2,000 |
+| Mean p95 at 500 simultaneous requests | 1,692.32 ms | 693.71 ms |
+
+The measured strict-SLA concurrency doubled; mean p95 at 500 fell by about 59%. These are local SQLite HTTP measurements, not a claim of Render/Neon capacity. Keep email disabled in stress scenarios and show real email delivery separately. Run the commands in the demo guide while recording; show actual timed-out requests and successful responses, not just a narrated chart.
