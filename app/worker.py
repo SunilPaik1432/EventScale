@@ -20,13 +20,14 @@ def claim():
   j["attempts"]+=1
   return j
 
-def finish(j,provider_id=None,error=None,permanent=False):
+def finish(j,provider_id=None,error=None,permanent=False,retry_after=None):
  with db(True) as d:
   if provider_id:
    d.execute("UPDATE outbox SET state='sent',provider_id=?,lease_until=0,last_error=NULL WHERE id=? AND attempts=?",(provider_id,j["id"],j["attempts"]))
   else:
    state="dead" if permanent or j["attempts"]>=MAX_ATTEMPTS else "pending"
-   d.execute("UPDATE outbox SET state=?,last_error=?,available_at=?,lease_until=0 WHERE id=? AND attempts=?",(state,error,int(time.time())+min(300,2**j["attempts"]*5),j["id"],j["attempts"]))
+   delay=retry_after if retry_after is not None else min(300,2**j["attempts"]*5)
+   d.execute("UPDATE outbox SET state=?,last_error=?,available_at=?,lease_until=0 WHERE id=? AND attempts=?",(state,error,int(time.time())+delay,j["id"],j["attempts"]))
 
 async def deliver(client,j):
  try:
@@ -37,7 +38,11 @@ async def deliver(client,j):
    await asyncio.to_thread(finish,j,provider_id)
   else:
    status=response.status_code
-   await asyncio.to_thread(finish,j,None,f"Resend HTTP {status}",400<=status<500 and status not in (408,409,429))
+   retry_after=None
+   if status==429:
+    raw=response.headers.get("Retry-After")
+    if raw and raw.isdigit(): retry_after=max(1,min(300,int(raw)))
+   await asyncio.to_thread(finish,j,None,f"Resend HTTP {status}",400<=status<500 and status not in (408,409,429),retry_after)
  except (httpx.HTTPError,ValueError):
   await asyncio.to_thread(finish,j,None,"Resend transport/response error")
 

@@ -57,6 +57,25 @@ flowchart LR
   R --> I[Customer inbox]
 ```
 
+```mermaid
+sequenceDiagram
+  participant C as Customer
+  participant API as FastAPI (BatchWriter)
+  participant DB as PostgreSQL (Pool) / SQLite
+  participant W as Async Outbox Worker
+  participant R as Resend API
+  C->>API: POST /events/{id}/bookings (Idempotency-Key)
+  API->>DB: BEGIN + SAVEPOINT + atomic sold update
+  DB-->>API: Insert booking + outbox row (committed)
+  API-->>C: 201 Created
+  loop Background lease poll
+    W->>DB: Claim pending/expired outbox job (FOR UPDATE SKIP LOCKED)
+    W->>R: POST /emails (Idempotency-Key)
+    R-->>W: 200 OK (provider_id)
+    W->>DB: Mark state='sent' (or backoff / Retry-After on 429)
+  end
+```
+
 ## All design decisions and trade-offs
 | Decision | Why / trade-off |
 |---|---|
@@ -70,16 +89,16 @@ flowchart LR
 | No oversell | Enforce capacity and sold constraints in database. Serialize conflicting event writes with PostgreSQL row locks / SQLite BEGIN IMMEDIATE. Optimized conditional update additionally checks inventory. Booking creation and outbox row are transactional; rollback on failure. |
 | Idempotency | Unique event/customer/key constraint; retries after client timeouts return the original booking and do not create duplicate notifications. Compare quantity on reuse. |
 | Baseline mode | Conventional per-request database connection/transaction, read inventory then update, insert confirmation job, commit; event update loops through unique recipients inserting one job at a time. Baseline is functional, correct, and deliberately not artificially slowed. |
-| Optimized mode | Bounded FIFO async queue (default 4096 pending) and batches up to 64 with 3 ms collection window. Amortizes connection, write lock and commit overhead. Each request has a savepoint; failures don't block valid requests. Resolve request futures only after outer transaction commit. Queue rejection is explicit 503. This introduces small batch delay, head-of-line risk and cross-event contention; one writer per process, future high-scale version would partition by event or use PostgreSQL pooling. |
+| Optimized mode | Bounded FIFO async queue (default 4096 pending) and batches up to 64 with 3 ms collection window. Amortizes connection, write lock and commit overhead. Each request has a savepoint; failures don't block valid requests. Resolve request futures only after outer transaction commit. Queue rejection is explicit 503. PostgreSQL uses a lazy thread-safe `psycopg_pool.ConnectionPool` (`DB_POOL_MIN=1`, `DB_POOL_MAX=10`) with graceful shutdown. This introduces small batch delay, head-of-line risk and cross-event contention; one writer per process, future high-scale version would partition queues by event. |
 | Conditional SQL inventory update | Rechecks availability at mutation rather than trusting a separate read. A row lock remains to keep idempotent retry check and event updates consistent. |
 | Set-based fan-out | INSERT SELECT DISTINCT computes notification recipients in one statement; reduces N database round trips. Still creates one durable row per recipient per version; massive fan-outs would benefit from asynchronous chunking and provider batching. |
 | Transactional outbox, not volatile background tasks | Business mutation and queued email are atomically committed. Worker claims a job in a short transaction, makes network call outside transaction, updates status separately. No Celery/Redis dependency. |
 | Real Resend provider | HTTPS POST /emails with bearer credential and actual email payload; stores provider message ID on success. Missing credentials leave rows pending, not falsely sent. State 'sent' means provider accepted; inbox and provider logs are required to verify delivery. |
-| Retry & recovery | 90s lease, five attempts, exponential backoff capped at 300s; terminal client errors become dead jobs, 429/server/network failures retry. Resend idempotency key reduces duplicates within provider retention; exactly-once across provider expiry cannot be guaranteed. |
+| Retry & recovery | 90s lease, five attempts, exponential backoff capped at 300s (respects Resend `Retry-After` header on HTTP 429); terminal client errors become dead jobs, 429/server/network failures retry. Aggregate outbox counts (`pending`, `sending`, `sent`, `dead`) are exposed on `/health`. Resend idempotency key reduces duplicates within provider retention; exactly-once across provider expiry cannot be guaranteed. |
 | Worker colocated in API | Async processing on same free web service avoids extra paid worker. Outbox is persisted; sleeping/free instance pauses delivery until it wakes. Production should use separate always-on worker for strict delivery SLO. |
 | Indexes and pagination | Index event owner/status, booking customer/event, outbox state; limit + cursor avoids unbounded list queries. |
 | Error handling | Validate quantities, capacity, future timezone-aware start, ownership and cancellation; no hard-coded secrets. Global request deadlines are controlled by client/host, pending booking may still commit after timeout. |
-| Hosting | Render blueprint declares free service and database, same region; secrets go into dashboard. Existing external PostgreSQL can be used instead. One server process for consistent group-commit behavior. Free resources have resource constraints and expiry/sleep policies; confirm dashboard before applying. |
+| Hosting | Render blueprint declares free web service (`eventscale-api`, Singapore region) configured for external PostgreSQL (e.g., Neon) via `DATABASE_URL` (`sync: false`) and pooled connections; secrets go into dashboard. One server process for consistent group-commit behavior. Free resources have resource constraints and expiry/sleep policies; confirm dashboard before applying. |
 | Testing and benchmarking | Two paths share same schema, authorization and outbox; isolated synthetic customers, same deadlines, same API/network and hardware. Worker disabled for benchmark to avoid spam and isolate booking/outbox throughput; live email separately tested. |
 | Scope | No frontend, agents, payments, unnecessary caching, or fake benchmark errors. No performance claim beyond measured hardware/scenario. |
 

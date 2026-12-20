@@ -108,7 +108,15 @@ class BookingCreate(BaseModel):
 def root(): return {"service":"EventScale","docs":"/docs","mode":MODE}
 
 @app.get("/health")
-def health(): return {"status":"ok","mode":MODE,"email_configured":bool(worker.API_KEY and worker.FROM and worker.ENABLED)}
+def health():
+ queue={"pending":0,"sending":0,"sent":0,"dead":0}
+ try:
+  with db() as d:
+   for row in d.all("SELECT state, COUNT(*) AS cnt FROM outbox GROUP BY state"):
+    if row["state"] in queue: queue[row["state"]]=int(row["cnt"])
+ except Exception:
+  queue=None
+ return {"status":"ok","mode":MODE,"email_configured":bool(worker.API_KEY and worker.FROM and worker.ENABLED),"outbox":queue}
 
 @app.get("/ready")
 def ready():
