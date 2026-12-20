@@ -1,0 +1,10 @@
+# 3–4 minute English demo (face and screen visible)
+**Do not record until real deployment and inbox receipts are verified.** Record in Loom with Screen + Camera, in English. Hide secrets and personal inbox messages not related to the demo.
+
+1. **0:00–0:20:** “Hi, I’m Sunil Paik. EventScale is my event booking backend with role-based authorization, reliable background email jobs, and measured concurrency improvements.” Show deployed /docs and /health.
+2. **0:20–1:10:** Run `python scripts/demo.py https://<actual-deployed-url> --organizer-email <your-organizer-email> --customer-email <your-customer-email>`. Narrate organizer creating event, customer booking, prohibited customer edit, idempotent retry, remaining inventory.
+3. **1:10–1:35:** Show the actual booking confirmation and location-update emails in the customer inbox. Show provider IDs and queued/sent state; no console-only mock.
+4. **1:35–2:20:** Show the real benchmark command and console output. Run `python -m benchmarks.stress --mode baseline --levels 100,250,500,750 --updates 15,60 --repeats 1 --output benchmarks/demo-baseline.json` beforehand and record the actual output showing client deadlines/timeouts. This is a local isolated HTTP test, not a claim about hosted capacity.
+5. **2:20–2:55:** Explain the baseline's connection/transaction per booking, competing write locks, and per-customer notification inserts. Explain group commits with savepoints, atomic capacity check, bounded queue, set-based fan-out, transactional outbox.
+6. **2:55–3:40:** Show `python -m benchmarks.stress --mode optimized --levels 100,250,500,750 --updates 15,60 --repeats 1 --output benchmarks/demo-optimized.json` output and the repeatable comparison table in PERFORMANCE_REPORT.md. State exact observed success/p95/drops, not hypothetical targets. Point out limits and inventory invariants.
+7. **3:40–4:00:** “The optimized version improves the tested workload without sacrificing correctness. Pending email is durable. The cloud infrastructure and network have different limits, and the measurements are local.” End recording.

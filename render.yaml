@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: eventscale-api
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /ready
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: APP_ENV
+        value: production
+      - key: BOOKING_MODE
+        value: optimized
+      - key: EMAIL_WORKER
+        value: "1"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: eventscale-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: REGISTRATION_CODE
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+databases:
+  - name: eventscale-db
+    plan: free
+    region: singapore
+    databaseName: eventscale
+    ipAllowList: []

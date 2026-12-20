@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: eventscale
+      POSTGRES_USER: eventscale
+      POSTGRES_PASSWORD: local-dev-only
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U eventscale -d eventscale"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - eventscale-db:/var/lib/postgresql/data
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://eventscale:local-dev-only@db:5432/eventscale
+      APP_ENV: development
+      JWT_SECRET: ${JWT_SECRET:-local-development-only-change-this-secret}
+      BOOKING_MODE: ${BOOKING_MODE:-optimized}
+      EMAIL_WORKER: ${EMAIL_WORKER:-0}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      REGISTRATION_CODE: ${REGISTRATION_CODE:-}
+    ports:
+      - "8000:8000"
+volumes:
+  eventscale-db:
