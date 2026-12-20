@@ -1,0 +1,150 @@
+=== sqlite / baseline ===
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Email worker disabled or unconfigured: jobs remain pending, never marked sent
+test_01_auth_rbac (test_api.EndToEnd.test_01_auth_rbac) ... ok
+test_02_idempotency_and_privacy (test_api.EndToEnd.test_02_idempotency_and_privacy) ... ok
+test_03_concurrent_no_oversell (test_api.EndToEnd.test_03_concurrent_no_oversell) ... ok
+test_04_concurrent_retries (test_api.EndToEnd.test_04_concurrent_retries) ... ok
+test_05_update_fanout (test_api.EndToEnd.test_05_update_fanout) ... ok
+test_06_validation (test_api.EndToEnd.test_06_validation) ... ok
+test_07_outbox_provider_contract (test_api.EndToEnd.test_07_outbox_provider_contract) ... ok
+test_08_worker_retry (test_api.EndToEnd.test_08_worker_retry) ... ok
+Email worker disabled or unconfigured: jobs remain pending, never marked sent
+test_concurrent_update_versions_and_distinct_customer_fanout (test_reliability.Reliability.test_concurrent_update_versions_and_distinct_customer_fanout) ... ok
+test_event_update_and_fanout_are_atomic_on_insert_failure (test_reliability.Reliability.test_event_update_and_fanout_are_atomic_on_insert_failure) ... ok
+test_expired_worker_lease_recovery_and_stale_ack_fencing (test_reliability.Reliability.test_expired_worker_lease_recovery_and_stale_ack_fencing) ... ok
+test_jwt_tamper_expiry_and_audience (test_reliability.Reliability.test_jwt_tamper_expiry_and_audience) ... ok
+test_parallel_worker_claims_are_unique (test_reliability.Reliability.test_parallel_worker_claims_are_unique) ... ok
+test_postgres_bulk_batch_multi_event_fifo_and_idempotency (test_reliability.Reliability.test_postgres_bulk_batch_multi_event_fifo_and_idempotency) ... skipped 'PostgreSQL bulk batch only'
+test_provider_retry_after_and_terminal_403 (test_reliability.Reliability.test_provider_retry_after_and_terminal_403) ... ok
+test_transaction_rolls_back_inventory_and_booking_if_outbox_insert_fails (test_reliability.Reliability.test_transaction_rolls_back_inventory_and_booking_if_outbox_insert_fails) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 2.247s
+
+OK (skipped=1)
+exit: 0
+=== sqlite / optimized ===
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Email worker disabled or unconfigured: jobs remain pending, never marked sent
+test_01_auth_rbac (test_api.EndToEnd.test_01_auth_rbac) ... ok
+test_02_idempotency_and_privacy (test_api.EndToEnd.test_02_idempotency_and_privacy) ... ok
+test_03_concurrent_no_oversell (test_api.EndToEnd.test_03_concurrent_no_oversell) ... ok
+test_04_concurrent_retries (test_api.EndToEnd.test_04_concurrent_retries) ... ok
+test_05_update_fanout (test_api.EndToEnd.test_05_update_fanout) ... ok
+test_06_validation (test_api.EndToEnd.test_06_validation) ... ok
+test_07_outbox_provider_contract (test_api.EndToEnd.test_07_outbox_provider_contract) ... ok
+test_08_worker_retry (test_api.EndToEnd.test_08_worker_retry) ... ok
+Email worker disabled or unconfigured: jobs remain pending, never marked sent
+test_concurrent_update_versions_and_distinct_customer_fanout (test_reliability.Reliability.test_concurrent_update_versions_and_distinct_customer_fanout) ... ok
+test_event_update_and_fanout_are_atomic_on_insert_failure (test_reliability.Reliability.test_event_update_and_fanout_are_atomic_on_insert_failure) ... ok
+test_expired_worker_lease_recovery_and_stale_ack_fencing (test_reliability.Reliability.test_expired_worker_lease_recovery_and_stale_ack_fencing) ... ok
+test_jwt_tamper_expiry_and_audience (test_reliability.Reliability.test_jwt_tamper_expiry_and_audience) ... ok
+test_parallel_worker_claims_are_unique (test_reliability.Reliability.test_parallel_worker_claims_are_unique) ... ok
+test_postgres_bulk_batch_multi_event_fifo_and_idempotency (test_reliability.Reliability.test_postgres_bulk_batch_multi_event_fifo_and_idempotency) ... skipped 'PostgreSQL bulk batch only'
+test_provider_retry_after_and_terminal_403 (test_reliability.Reliability.test_provider_retry_after_and_terminal_403) ... ok
+test_transaction_rolls_back_inventory_and_booking_if_outbox_insert_fails (test_reliability.Reliability.test_transaction_rolls_back_inventory_and_booking_if_outbox_insert_fails) ... ERROR:root:Booking transaction failed
+Traceback (most recent call last):
+  File "/workspace/scratch/79a5cfeda915/pg-bulk-experiment/EventScale-main/app/main.py", line 34, in run
+    try: results=await asyncio.to_thread(batch_book,[x[0] for x in group])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/asyncio/threads.py", line 25, in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/79a5cfeda915/pg-bulk-experiment/EventScale-main/app/service.py", line 117, in batch_book
+    result=book(d,eid,p,quantity,key,"optimized")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/79a5cfeda915/pg-bulk-experiment/EventScale-main/app/service.py", line 39, in book
+    enqueue(d,"booking-"+bid,p["email"],"Booking confirmed: "+e["title"],f"Your booking {bid} is confirmed. Tickets: {quantity}. Event: {e['title']}. Location: {e['location']}. Starts: {e['starts_at']}.","booking")
+  File "/workspace/scratch/79a5cfeda915/pg-bulk-experiment/EventScale-main/app/service.py", line 19, in enqueue
+    d.execute("INSERT INTO outbox(id,recipient,subject,body,kind) VALUES (?,?,?,?,?) ON CONFLICT(id) DO NOTHING",(job_id,recipient,subject,body,kind))
+  File "/workspace/scratch/79a5cfeda915/pg-bulk-experiment/EventScale-main/tests/test_reliability.py", line 66, in fail_outbox
+    raise RuntimeError("injected outbox write failure")
+RuntimeError: injected outbox write failure
+ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 2.043s
+
+OK (skipped=1)
+exit: 0
+=== postgres / baseline ===
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Email worker disabled or unconfigured: jobs remain pending, never marked sent
+test_01_auth_rbac (test_api.EndToEnd.test_01_auth_rbac) ... ok
+test_02_idempotency_and_privacy (test_api.EndToEnd.test_02_idempotency_and_privacy) ... ok
+test_03_concurrent_no_oversell (test_api.EndToEnd.test_03_concurrent_no_oversell) ... ok
+test_04_concurrent_retries (test_api.EndToEnd.test_04_concurrent_retries) ... ok
+test_05_update_fanout (test_api.EndToEnd.test_05_update_fanout) ... ok
+test_06_validation (test_api.EndToEnd.test_06_validation) ... ok
+test_07_outbox_provider_contract (test_api.EndToEnd.test_07_outbox_provider_contract) ... ok
+test_08_worker_retry (test_api.EndToEnd.test_08_worker_retry) ... ok
+Email worker disabled or unconfigured: jobs remain pending, never marked sent
+test_concurrent_update_versions_and_distinct_customer_fanout (test_reliability.Reliability.test_concurrent_update_versions_and_distinct_customer_fanout) ... ok
+test_event_update_and_fanout_are_atomic_on_insert_failure (test_reliability.Reliability.test_event_update_and_fanout_are_atomic_on_insert_failure) ... ok
+test_expired_worker_lease_recovery_and_stale_ack_fencing (test_reliability.Reliability.test_expired_worker_lease_recovery_and_stale_ack_fencing) ... ok
+test_jwt_tamper_expiry_and_audience (test_reliability.Reliability.test_jwt_tamper_expiry_and_audience) ... ok
+test_parallel_worker_claims_are_unique (test_reliability.Reliability.test_parallel_worker_claims_are_unique) ... ok
+test_postgres_bulk_batch_multi_event_fifo_and_idempotency (test_reliability.Reliability.test_postgres_bulk_batch_multi_event_fifo_and_idempotency) ... skipped 'PostgreSQL bulk batch only'
+test_provider_retry_after_and_terminal_403 (test_reliability.Reliability.test_provider_retry_after_and_terminal_403) ... ok
+test_transaction_rolls_back_inventory_and_booking_if_outbox_insert_fails (test_reliability.Reliability.test_transaction_rolls_back_inventory_and_booking_if_outbox_insert_fails) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 2.819s
+
+OK (skipped=1)
+exit: 0
+=== postgres / optimized ===
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Email worker disabled or unconfigured: jobs remain pending, never marked sent
+test_01_auth_rbac (test_api.EndToEnd.test_01_auth_rbac) ... ok
+test_02_idempotency_and_privacy (test_api.EndToEnd.test_02_idempotency_and_privacy) ... ok
+test_03_concurrent_no_oversell (test_api.EndToEnd.test_03_concurrent_no_oversell) ... ok
+test_04_concurrent_retries (test_api.EndToEnd.test_04_concurrent_retries) ... ok
+test_05_update_fanout (test_api.EndToEnd.test_05_update_fanout) ... ok
+test_06_validation (test_api.EndToEnd.test_06_validation) ... ok
+test_07_outbox_provider_contract (test_api.EndToEnd.test_07_outbox_provider_contract) ... ok
+test_08_worker_retry (test_api.EndToEnd.test_08_worker_retry) ... ok
+Email worker disabled or unconfigured: jobs remain pending, never marked sent
+test_concurrent_update_versions_and_distinct_customer_fanout (test_reliability.Reliability.test_concurrent_update_versions_and_distinct_customer_fanout) ... ok
+test_event_update_and_fanout_are_atomic_on_insert_failure (test_reliability.Reliability.test_event_update_and_fanout_are_atomic_on_insert_failure) ... ok
+test_expired_worker_lease_recovery_and_stale_ack_fencing (test_reliability.Reliability.test_expired_worker_lease_recovery_and_stale_ack_fencing) ... ok
+test_jwt_tamper_expiry_and_audience (test_reliability.Reliability.test_jwt_tamper_expiry_and_audience) ... ok
+test_parallel_worker_claims_are_unique (test_reliability.Reliability.test_parallel_worker_claims_are_unique) ... ok
+test_postgres_bulk_batch_multi_event_fifo_and_idempotency (test_reliability.Reliability.test_postgres_bulk_batch_multi_event_fifo_and_idempotency) ... ok
+test_provider_retry_after_and_terminal_403 (test_reliability.Reliability.test_provider_retry_after_and_terminal_403) ... ok
+test_transaction_rolls_back_inventory_and_booking_if_outbox_insert_fails (test_reliability.Reliability.test_transaction_rolls_back_inventory_and_booking_if_outbox_insert_fails) ... ERROR:root:Booking transaction failed
+Traceback (most recent call last):
+  File "/workspace/scratch/79a5cfeda915/pg-bulk-experiment/EventScale-main/app/main.py", line 34, in run
+    try: results=await asyncio.to_thread(batch_book,[x[0] for x in group])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/asyncio/threads.py", line 25, in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/79a5cfeda915/pg-bulk-experiment/EventScale-main/app/service.py", line 111, in batch_book
+    if POSTGRES and PG_STRATEGY=="bulk": return postgres_batch_book(items)
+                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/79a5cfeda915/pg-bulk-experiment/EventScale-main/app/service.py", line 104, in postgres_batch_book
+    _bulk_values(d,"INSERT INTO outbox(id,recipient,subject,body,kind) VALUES ",jobs)
+  File "/workspace/scratch/79a5cfeda915/pg-bulk-experiment/EventScale-main/app/service.py", line 49, in _bulk_values
+    d.execute(statement+",".join(marks for _ in rows),tuple(value for row in rows for value in row))
+  File "/workspace/scratch/79a5cfeda915/pg-bulk-experiment/EventScale-main/tests/test_reliability.py", line 66, in fail_outbox
+    raise RuntimeError("injected outbox write failure")
+RuntimeError: injected outbox write failure
+ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 2.746s
+
+OK
+exit: 0
