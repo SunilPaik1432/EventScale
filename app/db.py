@@ -1,10 +1,40 @@
 """Portable SQL adapter: SQLite for reproducibility, PostgreSQL for hosted use."""
-import os, sqlite3
+import os, sqlite3, threading
 from contextlib import contextmanager
 from pathlib import Path
 
 URL = os.getenv("DATABASE_URL", "sqlite:///eventscale.db")
 POSTGRES = URL.startswith(("postgres://","postgresql://"))
+_POOL = None
+_POOL_LOCK = threading.Lock()
+
+def _get_pool():
+ global _POOL
+ if _POOL is None:
+  with _POOL_LOCK:
+   if _POOL is None:
+    from psycopg.rows import dict_row
+    from psycopg_pool import ConnectionPool
+    min_size = max(1, int(os.getenv("DB_POOL_MIN", "1")))
+    max_size = max(min_size, int(os.getenv("DB_POOL_MAX", "10")))
+    timeout = float(os.getenv("DB_POOL_TIMEOUT", "10"))
+    _POOL = ConnectionPool(
+     conninfo=URL,
+     min_size=min_size,
+     max_size=max_size,
+     timeout=timeout,
+     open=True,
+     kwargs={"row_factory": dict_row, "autocommit": True, "connect_timeout": 5},
+    )
+ return _POOL
+
+def close_pool():
+ global _POOL
+ with _POOL_LOCK:
+  if _POOL is not None:
+   _POOL.close()
+   _POOL = None
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
  id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, password TEXT NOT NULL,
@@ -38,10 +68,9 @@ CREATE INDEX IF NOT EXISTS idx_jobs_ready ON outbox(state,available_at,lease_unt
 """
 class DB:
  def __init__(self):
+  self._pooled = POSTGRES
   if POSTGRES:
-   import psycopg
-   from psycopg.rows import dict_row
-   self.conn=psycopg.connect(URL, row_factory=dict_row, autocommit=True, connect_timeout=5)
+   self.conn = _get_pool().getconn()
   else:
    self.conn=sqlite3.connect(URL.removeprefix("sqlite:///"), timeout=10, isolation_level=None)
    self.conn.row_factory=sqlite3.Row
@@ -59,7 +88,11 @@ class DB:
   self.execute("BEGIN IMMEDIATE" if write and not POSTGRES else "BEGIN")
  def commit(self): self.execute("COMMIT")
  def rollback(self): self.execute("ROLLBACK")
- def close(self): self.conn.close()
+ def close(self):
+  if self._pooled:
+   _get_pool().putconn(self.conn)
+  else:
+   self.conn.close()
 
 @contextmanager
 def db(write=False):

@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import FastAPI, Depends, HTTPException, Header, Query
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from starlette.concurrency import run_in_threadpool
-from .db import db, init
+from .db import db, init, close_pool
 from .security import password_hash,password_ok,token,normalized_email,principal,require
 from .service import MODE,uid,event_view,direct_book,batch_book,change_event
 from . import worker
@@ -55,6 +55,7 @@ async def lifespan(app):
  stop.set()
  for t in jobs: t.cancel()
  await asyncio.gather(*jobs,return_exceptions=True)
+ await asyncio.to_thread(close_pool)
 
 app=FastAPI(title="EventScale",version="1.0.0",description="Role-based, transaction-safe event booking and email notifications.",lifespan=lifespan)
 organizer=require("organizer")

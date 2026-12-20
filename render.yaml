@@ -17,9 +17,11 @@ services:
       - key: EMAIL_WORKER
         value: "1"
       - key: DATABASE_URL
-        fromDatabase:
-          name: eventscale-db
-          property: connectionString
+        sync: false
+      - key: DB_POOL_MIN
+        value: "1"
+      - key: DB_POOL_MAX
+        value: "10"
       - key: JWT_SECRET
         generateValue: true
       - key: REGISTRATION_CODE
@@ -28,9 +30,3 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
-databases:
-  - name: eventscale-db
-    plan: free
-    region: singapore
-    databaseName: eventscale
-    ipAllowList: []
