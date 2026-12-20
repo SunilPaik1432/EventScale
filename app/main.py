@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, ConfigDict, field_validator
 from starlette.concurrency import run_in_threadpool
 from .db import db, init, close_pool
 from .security import password_hash,password_ok,token,normalized_email,principal,require
-from .service import MODE,uid,event_view,direct_book,batch_book,change_event
+from .service import MODE,BOOKING_STRATEGY,uid,event_view,direct_book,batch_book,change_event
 from . import worker
 
 BATCH_SIZE=int(os.getenv("BOOKING_BATCH_SIZE","64"))
@@ -116,7 +116,7 @@ def health():
     if row["state"] in queue: queue[row["state"]]=int(row["cnt"])
  except Exception:
   queue=None
- return {"status":"ok","mode":MODE,"email_configured":bool(worker.API_KEY and worker.FROM and worker.ENABLED),"outbox":queue}
+ return {"status":"ok","mode":MODE,"booking_strategy":BOOKING_STRATEGY,"email_configured":bool(worker.API_KEY and worker.FROM and worker.ENABLED),"outbox":queue}
 
 @app.get("/ready")
 def ready():
